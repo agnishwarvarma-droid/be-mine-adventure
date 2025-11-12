@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback } from "react";
 import { Heart } from "lucide-react";
 import Quiz from "./Quiz";
 import FinalReveal from "./FinalReveal";
+import LetterQuiz from "./LetterQuiz";
+import herPhoto from "@/assets/her-photo.jpg";
 
 type Position = { x: number; y: number };
-type GameState = "playing" | "quiz" | "reveal";
+type GameState = "playing" | "quiz" | "reveal" | "letterQuizM" | "letterQuizB";
 
 const GRID_SIZE = 40;
 const CELL_SIZE = 60;
@@ -17,6 +19,7 @@ const Game = () => {
   const [gameState, setGameState] = useState<GameState>("playing");
   const [showWrongAnswer, setShowWrongAnswer] = useState(false);
   const [touchStart, setTouchStart] = useState<Position | null>(null);
+  const [unlockedLetters, setUnlockedLetters] = useState<Set<string>>(new Set());
 
   const letters = [
     { id: "B", x: 3, y: 2 },
@@ -47,7 +50,13 @@ const Game = () => {
       // Check letter collection
       letters.forEach((letter) => {
         if (newX === letter.x && newY === letter.y && letter.id !== "E2") {
-          setCollectedLetters((prev) => new Set(prev).add(letter.id));
+          if (letter.id === "M" && !unlockedLetters.has("M")) {
+            setGameState("letterQuizM");
+          } else if (letter.id === "B" && !unlockedLetters.has("B")) {
+            setGameState("letterQuizB");
+          } else if (unlockedLetters.has(letter.id) || (letter.id !== "M" && letter.id !== "B")) {
+            setCollectedLetters((prev) => new Set(prev).add(letter.id));
+          }
         }
       });
 
@@ -100,7 +109,13 @@ const Game = () => {
     // Check letter collection
     letters.forEach((letter) => {
       if (newX === letter.x && newY === letter.y && letter.id !== "E2") {
-        setCollectedLetters((prev) => new Set(prev).add(letter.id));
+        if (letter.id === "M" && !unlockedLetters.has("M")) {
+          setGameState("letterQuizM");
+        } else if (letter.id === "B" && !unlockedLetters.has("B")) {
+          setGameState("letterQuizB");
+        } else if (unlockedLetters.has(letter.id) || (letter.id !== "M" && letter.id !== "B")) {
+          setCollectedLetters((prev) => new Set(prev).add(letter.id));
+        }
       }
     });
 
@@ -127,6 +142,12 @@ const Game = () => {
     setTimeout(() => setShowWrongAnswer(false), 2000);
   };
 
+  const handleLetterQuizComplete = (letterId: string) => {
+    setUnlockedLetters((prev) => new Set(prev).add(letterId));
+    setCollectedLetters((prev) => new Set(prev).add(letterId));
+    setGameState("playing");
+  };
+
   if (gameState === "reveal") {
     return <FinalReveal />;
   }
@@ -141,6 +162,47 @@ const Game = () => {
     );
   }
 
+  if (gameState === "letterQuizM") {
+    return (
+      <LetterQuiz
+        letter="M"
+        question="What is agni's favourite part about you?"
+        options={[
+          "a. your eyes",
+          "b. your emotional depth",
+          "c. your beautiful hair",
+          "d. your mind",
+          "e. your cheekbones",
+          "f. jane and austen",
+          "g. all of the above😍😍"
+        ]}
+        correctAnswer={6}
+        onComplete={() => handleLetterQuizComplete("M")}
+        onWrongAnswer={handleWrongAnswer}
+        showWrongAnswer={showWrongAnswer}
+      />
+    );
+  }
+
+  if (gameState === "letterQuizB") {
+    return (
+      <LetterQuiz
+        letter="B"
+        question="What is the name of the little african kid?"
+        options={[
+          "a. Elijah",
+          "b. Emahn",
+          "c. Elias",
+          "d. Robert Downey Jr."
+        ]}
+        correctAnswer={2}
+        onComplete={() => handleLetterQuizComplete("B")}
+        onWrongAnswer={handleWrongAnswer}
+        showWrongAnswer={showWrongAnswer}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-romantic-soft via-background to-accent flex flex-col items-center justify-center p-4 sm:p-8">
       <div className="mb-6 text-center animate-fade-in">
@@ -149,7 +211,7 @@ const Game = () => {
           Find the Letters
           <Heart className="text-primary fill-primary animate-pulse" />
         </h1>
-        <p className="text-muted-foreground text-sm sm:text-base">Use arrow keys, WASD, or swipe to move</p>
+        <p className="text-muted-foreground text-sm sm:text-base">Swipe to find all letters!</p>
       </div>
 
       <div className="mb-4 flex gap-2 flex-wrap justify-center">
@@ -203,18 +265,22 @@ const Game = () => {
           if (collectedLetters.has(letter.id)) return null;
           if (letter.id === "E2" && collectedLetters.size < 5) return null;
 
+          const isLocked = (letter.id === "M" || letter.id === "B") && !unlockedLetters.has(letter.id);
           return (
             <div
               key={letter.id}
-              className="absolute flex items-center justify-center text-2xl font-bold text-primary animate-pulse"
+              className={`absolute flex items-center justify-center text-2xl font-bold animate-pulse ${
+                isLocked ? "text-muted-foreground/30" : "text-primary"
+              }`}
               style={{
                 left: letter.x * CELL_SIZE,
                 top: letter.y * CELL_SIZE,
                 width: CELL_SIZE,
                 height: CELL_SIZE,
+                opacity: 0.4,
               }}
             >
-              {letter.id === "E2" ? "E" : letter.id}
+              {isLocked ? "🔒" : (letter.id === "E2" ? "E" : letter.id)}
             </div>
           );
         })}
@@ -236,7 +302,7 @@ const Game = () => {
 
         {/* Player */}
         <div
-          className="absolute flex items-center justify-center text-4xl transition-all duration-150"
+          className="absolute flex items-center justify-center transition-all duration-150 animate-pulse"
           style={{
             left: playerPos.x * CELL_SIZE,
             top: playerPos.y * CELL_SIZE,
@@ -244,7 +310,11 @@ const Game = () => {
             height: CELL_SIZE,
           }}
         >
-          💝
+          <img 
+            src={herPhoto} 
+            alt="Her" 
+            className="w-12 h-12 rounded-full object-cover border-4 border-primary shadow-lg"
+          />
         </div>
       </div>
 
