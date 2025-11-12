@@ -1,0 +1,208 @@
+import { useState, useEffect, useCallback } from "react";
+import { Heart } from "lucide-react";
+import Quiz from "./Quiz";
+import FinalReveal from "./FinalReveal";
+
+type Position = { x: number; y: number };
+type GameState = "playing" | "quiz" | "reveal";
+
+const GRID_SIZE = 40;
+const CELL_SIZE = 60;
+const MAP_WIDTH = 10;
+const MAP_HEIGHT = 8;
+
+const Game = () => {
+  const [playerPos, setPlayerPos] = useState<Position>({ x: 1, y: 1 });
+  const [collectedLetters, setCollectedLetters] = useState<Set<string>>(new Set());
+  const [gameState, setGameState] = useState<GameState>("playing");
+  const [showWrongAnswer, setShowWrongAnswer] = useState(false);
+
+  const letters = [
+    { id: "B", x: 3, y: 2 },
+    { id: "E", x: 7, y: 1 },
+    { id: "M", x: 2, y: 5 },
+    { id: "I", x: 8, y: 6 },
+    { id: "N", x: 5, y: 4 },
+    { id: "E2", x: 8, y: 3 }, // Final letter behind gate
+  ];
+
+  const gate = { x: 8, y: 3 };
+
+  const handleKeyPress = useCallback(
+    (e: KeyboardEvent) => {
+      if (gameState !== "playing") return;
+
+      const key = e.key.toLowerCase();
+      let newX = playerPos.x;
+      let newY = playerPos.y;
+
+      if (key === "arrowup" || key === "w") newY = Math.max(0, playerPos.y - 1);
+      if (key === "arrowdown" || key === "s") newY = Math.min(MAP_HEIGHT - 1, playerPos.y + 1);
+      if (key === "arrowleft" || key === "a") newX = Math.max(0, playerPos.x - 1);
+      if (key === "arrowright" || key === "d") newX = Math.min(MAP_WIDTH - 1, playerPos.x + 1);
+
+      setPlayerPos({ x: newX, y: newY });
+
+      // Check letter collection
+      letters.forEach((letter) => {
+        if (newX === letter.x && newY === letter.y && letter.id !== "E2") {
+          setCollectedLetters((prev) => new Set(prev).add(letter.id));
+        }
+      });
+
+      // Check gate interaction
+      if (newX === gate.x && newY === gate.y && collectedLetters.size === 5) {
+        setGameState("quiz");
+      }
+    },
+    [playerPos, gameState, collectedLetters]
+  );
+
+  useEffect(() => {
+    window.addEventListener("keydown", handleKeyPress);
+    return () => window.removeEventListener("keydown", handleKeyPress);
+  }, [handleKeyPress]);
+
+  const handleQuizComplete = () => {
+    setCollectedLetters((prev) => new Set(prev).add("E2"));
+    setGameState("reveal");
+  };
+
+  const handleWrongAnswer = () => {
+    setShowWrongAnswer(true);
+    setTimeout(() => setShowWrongAnswer(false), 2000);
+  };
+
+  if (gameState === "reveal") {
+    return <FinalReveal />;
+  }
+
+  if (gameState === "quiz") {
+    return (
+      <Quiz 
+        onComplete={handleQuizComplete} 
+        onWrongAnswer={handleWrongAnswer}
+        showWrongAnswer={showWrongAnswer}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-romantic-soft via-background to-accent flex flex-col items-center justify-center p-4 sm:p-8">
+      <div className="mb-6 text-center animate-fade-in">
+        <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-2 flex items-center justify-center gap-2">
+          <Heart className="text-primary fill-primary animate-pulse" />
+          Find the Letters
+          <Heart className="text-primary fill-primary animate-pulse" />
+        </h1>
+        <p className="text-muted-foreground text-sm sm:text-base">Use arrow keys or WASD to move</p>
+      </div>
+
+      <div className="mb-4 flex gap-2 flex-wrap justify-center">
+        {["B", "E", "M", "I", "N", "E"].map((letter, idx) => {
+          const letterId = idx === 5 ? "E2" : letter;
+          const isCollected = collectedLetters.has(letterId);
+          return (
+            <div
+              key={idx}
+              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-lg flex items-center justify-center font-bold text-lg sm:text-xl transition-all ${
+                isCollected
+                  ? "bg-primary text-primary-foreground shadow-lg scale-110"
+                  : "bg-card border-2 border-border text-muted-foreground"
+              }`}
+            >
+              {isCollected ? letter : "?"}
+            </div>
+          );
+        })}
+      </div>
+
+      <div
+        className="relative bg-card rounded-2xl p-4 shadow-[var(--shadow-soft)] border-4 border-primary/20"
+        style={{
+          width: MAP_WIDTH * CELL_SIZE,
+          height: MAP_HEIGHT * CELL_SIZE,
+        }}
+      >
+        {/* Grid */}
+        <div className="absolute inset-0 pointer-events-none">
+          {Array.from({ length: MAP_HEIGHT }).map((_, y) =>
+            Array.from({ length: MAP_WIDTH }).map((_, x) => (
+              <div
+                key={`${x}-${y}`}
+                className="absolute border border-border/10"
+                style={{
+                  left: x * CELL_SIZE,
+                  top: y * CELL_SIZE,
+                  width: CELL_SIZE,
+                  height: CELL_SIZE,
+                }}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Letters */}
+        {letters.map((letter) => {
+          if (collectedLetters.has(letter.id)) return null;
+          if (letter.id === "E2" && collectedLetters.size < 5) return null;
+
+          return (
+            <div
+              key={letter.id}
+              className="absolute flex items-center justify-center text-2xl font-bold text-primary animate-pulse"
+              style={{
+                left: letter.x * CELL_SIZE,
+                top: letter.y * CELL_SIZE,
+                width: CELL_SIZE,
+                height: CELL_SIZE,
+              }}
+            >
+              {letter.id === "E2" ? "E" : letter.id}
+            </div>
+          );
+        })}
+
+        {/* Gate */}
+        {collectedLetters.size < 5 && (
+          <div
+            className="absolute flex items-center justify-center text-4xl"
+            style={{
+              left: gate.x * CELL_SIZE,
+              top: gate.y * CELL_SIZE,
+              width: CELL_SIZE,
+              height: CELL_SIZE,
+            }}
+          >
+            🚪
+          </div>
+        )}
+
+        {/* Player */}
+        <div
+          className="absolute flex items-center justify-center text-4xl transition-all duration-150"
+          style={{
+            left: playerPos.x * CELL_SIZE,
+            top: playerPos.y * CELL_SIZE,
+            width: CELL_SIZE,
+            height: CELL_SIZE,
+          }}
+        >
+          💝
+        </div>
+      </div>
+
+      <div className="mt-4 text-center text-sm text-muted-foreground max-w-md">
+        {collectedLetters.size < 5 ? (
+          <p>Collect all 5 letters to unlock the gate!</p>
+        ) : (
+          <p className="text-primary font-semibold animate-pulse">
+            All letters collected! Go to the gate 🚪
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Game;
