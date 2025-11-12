@@ -16,6 +16,7 @@ const Game = () => {
   const [collectedLetters, setCollectedLetters] = useState<Set<string>>(new Set());
   const [gameState, setGameState] = useState<GameState>("playing");
   const [showWrongAnswer, setShowWrongAnswer] = useState(false);
+  const [touchStart, setTouchStart] = useState<Position | null>(null);
 
   const letters = [
     { id: "B", x: 3, y: 2 },
@@ -58,6 +59,59 @@ const Game = () => {
     [playerPos, gameState, collectedLetters]
   );
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    setTouchStart({ x: touch.clientX, y: touch.clientY });
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStart || gameState !== "playing") return;
+
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStart.x;
+    const deltaY = touch.clientY - touchStart.y;
+    const minSwipeDistance = 30;
+
+    let newX = playerPos.x;
+    let newY = playerPos.y;
+
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+      // Horizontal swipe
+      if (Math.abs(deltaX) > minSwipeDistance) {
+        if (deltaX > 0) {
+          newX = Math.min(MAP_WIDTH - 1, playerPos.x + 1);
+        } else {
+          newX = Math.max(0, playerPos.x - 1);
+        }
+      }
+    } else {
+      // Vertical swipe
+      if (Math.abs(deltaY) > minSwipeDistance) {
+        if (deltaY > 0) {
+          newY = Math.min(MAP_HEIGHT - 1, playerPos.y + 1);
+        } else {
+          newY = Math.max(0, playerPos.y - 1);
+        }
+      }
+    }
+
+    setPlayerPos({ x: newX, y: newY });
+
+    // Check letter collection
+    letters.forEach((letter) => {
+      if (newX === letter.x && newY === letter.y && letter.id !== "E2") {
+        setCollectedLetters((prev) => new Set(prev).add(letter.id));
+      }
+    });
+
+    // Check gate interaction
+    if (newX === gate.x && newY === gate.y && collectedLetters.size === 5) {
+      setGameState("quiz");
+    }
+
+    setTouchStart(null);
+  };
+
   useEffect(() => {
     window.addEventListener("keydown", handleKeyPress);
     return () => window.removeEventListener("keydown", handleKeyPress);
@@ -95,7 +149,7 @@ const Game = () => {
           Find the Letters
           <Heart className="text-primary fill-primary animate-pulse" />
         </h1>
-        <p className="text-muted-foreground text-sm sm:text-base">Use arrow keys or WASD to move</p>
+        <p className="text-muted-foreground text-sm sm:text-base">Use arrow keys, WASD, or swipe to move</p>
       </div>
 
       <div className="mb-4 flex gap-2 flex-wrap justify-center">
@@ -118,11 +172,13 @@ const Game = () => {
       </div>
 
       <div
-        className="relative bg-card rounded-2xl p-4 shadow-[var(--shadow-soft)] border-4 border-primary/20"
+        className="relative bg-card rounded-2xl p-4 shadow-[var(--shadow-soft)] border-4 border-primary/20 touch-none"
         style={{
           width: MAP_WIDTH * CELL_SIZE,
           height: MAP_HEIGHT * CELL_SIZE,
         }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
       >
         {/* Grid */}
         <div className="absolute inset-0 pointer-events-none">
