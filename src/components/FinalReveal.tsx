@@ -99,9 +99,6 @@ const FinalReveal = () => {
         ) : (
           <div className="animate-[scale-in_0.3s_ease-out,bounce_0.6s_ease-out] space-y-4 pt-4">
             <div className="text-4xl sm:text-6xl animate-[pulse_1.5s_ease-in-out_infinite]">💖✨💖</div>
-            <p className="text-2xl sm:text-3xl font-bold text-primary animate-[bounce_1s_ease-in-out_infinite]">
-              She said YES! 🎉
-            </p>
           </div>
         )}
       </div>
